@@ -13,6 +13,7 @@ from sap.aibus.dar.client.util.http_transport import (
     TimeoutRetrySession,
     TimeoutPostRetrySession,
     enforce_https_except_localhost,
+    assert_url_host_matches_base_url,
 )
 
 
@@ -160,12 +161,18 @@ class DARSession:
 
     def post_to_url(self, url: str, payload: dict, retry: bool = False) -> Response:
         """
-        Performs **POST** request against fully-qualified URL
+        Performs **POST** request against fully-qualified URL.
 
-        :param url: a fully-qualified inference URL
+        The URL must share the same scheme, host, and port as the
+        session's configured *base_url*. Requests to other hosts are
+        rejected unconditionally to prevent bearer token leakage.
+
+        :param url: a fully-qualified URL whose origin matches *base_url*
         :param payload: request body
         :param retry: enables retrying a failed request
+        :raises URLHostMismatchError: if url's origin does not match base_url
         """
+        assert_url_host_matches_base_url(url, self.base_url)
         connection = self.http
         if retry:
             connection = self.http_post_retry

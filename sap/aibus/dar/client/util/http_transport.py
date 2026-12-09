@@ -6,6 +6,7 @@ This module contains implementations of best practices
 for the interaction with other services over HTTP.
 """
 from typing import Tuple
+from urllib.parse import urlparse
 
 from requests.adapters import HTTPAdapter
 from requests import Session, Response
@@ -13,7 +14,7 @@ from typing_extensions import Protocol
 
 from urllib3 import Retry
 
-from sap.aibus.dar.client.exceptions import HTTPSRequired
+from sap.aibus.dar.client.exceptions import HTTPSRequired, URLHostMismatchError
 
 READ_TIMEOUT = 240
 
@@ -342,3 +343,25 @@ def enforce_https_except_localhost(url: str):
     """
     if not url.startswith("https") and not url.startswith("http://localhost"):
         raise HTTPSRequired
+
+
+def assert_url_host_matches_base_url(url: str, base_url: str) -> None:
+    """
+    Raises URLHostMismatchError if *url* does not share the same scheme,
+    hostname, and port as *base_url*.
+
+    Both URLs are compared at the RFC-3986 "origin" level
+    (scheme + host + port). Path, query, and fragment are ignored,
+    so sub-paths of *base_url* are accepted.
+
+    :param url: The fully-qualified URL to validate.
+    :param base_url: The session's configured base URL.
+    :raises URLHostMismatchError: if origins do not match.
+    """
+
+    def _origin(u: str):
+        p = urlparse(u)
+        return (p.scheme, p.hostname, p.port)
+
+    if _origin(url) != _origin(base_url):
+        raise URLHostMismatchError(url, base_url)

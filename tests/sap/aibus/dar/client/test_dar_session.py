@@ -13,6 +13,7 @@ from sap.aibus.dar.client.exceptions import (
     DARException,
     DARHTTPException,
     HTTPSRequired,
+    URLHostMismatchError,
 )
 from sap.aibus.dar.client.util.http_transport import (
     HttpMethodsProtocol,
@@ -311,6 +312,77 @@ def dar_url():
 @pytest.fixture
 def credentials_source():
     return StaticCredentialsSource("12345")
+
+
+class TestPostToUrlOriginCheck:
+    """Tests that post_to_url rejects URLs whose host does not match base_url."""
+
+    dar_url = "https://dar.example.com/"
+    credentials_source = StaticCredentialsSource("12345")
+
+    def _prepare(self):
+        sess = DARSession(
+            base_url=self.dar_url, credentials_source=self.credentials_source
+        )
+        sess.http = create_mock_session()
+        sess.http_post_retry = create_mock_session()
+        return sess
+
+    def test_matching_host_is_accepted(self):
+        sess = self._prepare()
+        sess.http.post.return_value.status_code = 200
+        url = self.dar_url + "inference/api/v3/models/my-model/versions/1"
+        # Must not raise
+        sess.post_to_url(url=url, payload={})
+
+    def test_different_host_is_rejected(self):
+        sess = self._prepare()
+        url = "https://attacker.example.com/steal-token"
+        with pytest.raises(URLHostMismatchError) as exc_info:
+            sess.post_to_url(url=url, payload={})
+        assert "attacker.example.com" in str(exc_info.value)
+        assert "dar.example.com" in str(exc_info.value)
+
+    def test_different_scheme_is_rejected(self):
+        sess = self._prepare()
+        url = "http://dar.example.com/inference"
+        with pytest.raises(URLHostMismatchError):
+            sess.post_to_url(url=url, payload={})
+
+    def test_different_port_is_rejected(self):
+        sess = self._prepare()
+        url = "https://dar.example.com:8443/inference"
+        with pytest.raises(URLHostMismatchError):
+            sess.post_to_url(url=url, payload={})
+
+    def test_credentials_not_sent_on_mismatch(self):
+        sess = self._prepare()
+        url = "https://attacker.example.com/steal"
+        with pytest.raises(URLHostMismatchError):
+            sess.post_to_url(url=url, payload={})
+        sess.http.post.assert_not_called()
+        sess.http_post_retry.post.assert_not_called()
+
+    def test_localhost_base_url_accepts_localhost_caller_url(self):
+        sess = DARSession(
+            base_url="http://localhost:5001",
+            credentials_source=StaticCredentialsSource("tok"),
+        )
+        sess.http = create_mock_session()
+        sess.http.post.return_value.status_code = 200
+        url = "http://localhost:5001/inference/api/v3/models/my-model/versions/1"
+        # Must not raise
+        sess.post_to_url(url=url, payload={})
+
+    def test_localhost_base_url_rejects_external_host(self):
+        sess = DARSession(
+            base_url="http://localhost:5001",
+            credentials_source=StaticCredentialsSource("tok"),
+        )
+        sess.http = create_mock_session()
+        url = "https://external.example.com/steal"
+        with pytest.raises(URLHostMismatchError):
+            sess.post_to_url(url=url, payload={})
 
 
 @pytest.fixture

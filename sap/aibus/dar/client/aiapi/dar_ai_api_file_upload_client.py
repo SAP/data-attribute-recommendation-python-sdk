@@ -6,6 +6,11 @@ from typing import Any, Callable
 import requests
 from requests import Response
 
+from sap.aibus.dar.client.util.http_transport import (
+    enforce_https_except_localhost,
+    assert_url_host_matches_base_url,
+)
+
 
 class DARAIAPIFileUploadClient:
     """Client for DAR File Upload AI API.
@@ -20,6 +25,7 @@ class DARAIAPIFileUploadClient:
         :param base_url: The base URL of the DAR AI API.
         :param get_token: A callable to fetch the authorization token.
         """
+        enforce_https_except_localhost(base_url)
         self.base_url = base_url + "/files"
         self.get_token = get_token
 
@@ -65,6 +71,7 @@ class DARAIAPIFileUploadClient:
 
         :returns: The downloaded file on the server from the url.
         """
+        assert_url_host_matches_base_url(url, self.base_url)
         return self._send("GET", url)
 
     def _send(  # pylint: disable=too-many-arguments
