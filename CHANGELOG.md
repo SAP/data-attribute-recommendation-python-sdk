@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.3]
+
+* Add origin validation to `DARAIAPIFileUploadClient.get_file_from_url` and `DARSession.post_to_url`
+
 ## [0.15.2]
 
 * Updating `requests` from v`2.25.1` to `2.32.2` [#149]
