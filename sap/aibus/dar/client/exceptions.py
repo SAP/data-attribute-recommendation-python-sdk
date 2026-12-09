@@ -35,6 +35,40 @@ class HTTPSRequired(DARException):
         super().__init__(msg)
 
 
+class URLHostMismatchError(DARException):
+    """
+    A fully-qualified URL passed to the client does not share the same
+    scheme, host, and port as the session's configured base URL.
+
+    Sending credentials to a host that differs from the configured
+    base URL is not allowed, as it would leak the bearer token.
+    """
+
+    def __init__(self, url: str, base_url: str):
+        """
+        :param url: The URL that was rejected.
+        :param base_url: The session's configured base URL.
+        """
+        from urllib.parse import urlparse
+
+        url_p = urlparse(url)
+        base_p = urlparse(base_url)
+        msg = (
+            "URL host does not match the session base URL. "
+            "Sending credentials to unrecognized hosts is not allowed. "
+            "Session base URL: scheme={!r}, host={!r}, port={!r}. "
+            "Provided URL: scheme={!r}, host={!r}, port={!r}.".format(
+                base_p.scheme,
+                base_p.hostname,
+                base_p.port,
+                url_p.scheme,
+                url_p.hostname,
+                url_p.port,
+            )
+        )
+        super().__init__(msg)
+
+
 class DARPollingTimeoutException(DARException):
     """
     Operation being polled took too long to finish.

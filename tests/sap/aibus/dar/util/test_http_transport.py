@@ -4,7 +4,7 @@ from unittest.mock import Mock, create_autospec
 import pytest
 from requests import Session
 
-from sap.aibus.dar.client.exceptions import HTTPSRequired
+from sap.aibus.dar.client.exceptions import HTTPSRequired, URLHostMismatchError
 from sap.aibus.dar.client.util import http_transport
 from sap.aibus.dar.client.util.http_transport import (
     RetrySession,
@@ -12,6 +12,7 @@ from sap.aibus.dar.client.util.http_transport import (
     TimeoutRetrySession,
     PostRetrySession,
     TimeoutPostRetrySession,
+    assert_url_host_matches_base_url,
 )
 
 
@@ -193,3 +194,73 @@ class TestPostRetryTimeoutSession(_BaseTestRetryTimeoutSession):
 
     class_under_test = TimeoutPostRetrySession
     expected_retry_session_class = PostRetrySession
+
+
+class TestAssertUrlHostMatchesBaseUrl:
+    """Unit tests for the assert_url_host_matches_base_url helper."""
+
+    base_url = "https://dar.host.com"
+
+    def test_same_origin_no_exception(self):
+        url = self.base_url + "/inference/api/v3/models/model/versions/1"
+        # Must not raise
+        assert_url_host_matches_base_url(url, self.base_url)
+
+    def test_different_host_raises(self):
+        with pytest.raises(URLHostMismatchError):
+            assert_url_host_matches_base_url(
+                "https://evil.example.com/token", self.base_url
+            )
+
+    def test_different_scheme_raises(self):
+        with pytest.raises(URLHostMismatchError):
+            assert_url_host_matches_base_url(
+                "https://dar.different.com/path",
+                self.base_url,
+            )
+
+    def test_different_port_raises(self):
+        with pytest.raises(URLHostMismatchError):
+            assert_url_host_matches_base_url(
+                "https://dar.host.com:8443/path",
+                self.base_url,
+            )
+
+    def test_garbage_url_raises(self):
+        with pytest.raises(URLHostMismatchError):
+            assert_url_host_matches_base_url("not-a-url", self.base_url)
+
+    def test_hostname_case_insensitive(self):
+        url = "https://DAR.HOST.COM/foo"
+        # Must not raise — urlparse lowercases hostnames per RFC 3986
+        assert_url_host_matches_base_url(url, self.base_url)
+
+    def test_base_url_without_trailing_slash(self):
+        base = "https://dar.host.com"
+        url = "https://dar.host.com/inference"
+        # Must not raise
+        assert_url_host_matches_base_url(url, base)
+
+    def test_localhost_base_matches_localhost_url(self):
+        base = "http://localhost:5001"
+        url = "http://localhost:5001/inference/api/v3"
+        # Must not raise
+        assert_url_host_matches_base_url(url, base)
+
+    def test_localhost_port_mismatch_raises(self):
+        base = "http://localhost:5001"
+        url = "http://localhost:5002/inference"
+        with pytest.raises(URLHostMismatchError):
+            assert_url_host_matches_base_url(url, base)
+
+    def test_error_message_contains_both_hosts(self):
+        try:
+            assert_url_host_matches_base_url(
+                "https://attacker.example.com/steal", self.base_url
+            )
+        except URLHostMismatchError as exc:
+            msg = str(exc)
+            assert "attacker.example.com" in msg
+            assert "dar.host.com" in msg
+        else:
+            pytest.fail("URLHostMismatchError was not raised")
