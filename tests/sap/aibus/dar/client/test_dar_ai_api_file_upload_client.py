@@ -1,9 +1,11 @@
 import os
 from unittest.mock import MagicMock, ANY, patch
 from requests.models import Response
+import pytest
 from sap.aibus.dar.client.aiapi.dar_ai_api_file_upload_client import (
     DARAIAPIFileUploadClient,
 )
+from sap.aibus.dar.client.exceptions import HTTPSRequired, URLHostMismatchError
 import json
 
 BASE_URL = "https://dar-dummy.cfapps.sap.hana.ondemand.com/model-manager/v2/lm"
@@ -357,3 +359,63 @@ class TestDARAIAPIFileUploadClient:
         assert response.json() == {"message": "Success"}
 
         mock_send.assert_called_once()
+
+
+class TestDARAIAPIFileUploadClientSecurity:
+    """Security tests: HTTPS enforcement and origin check in get_file_from_url."""
+
+    base_url = BASE_URL
+    token = "tok"
+
+    get_mock_token = lambda self: self.token  # noqa: E731
+
+    def _make_client(self, base_url=None):
+        return DARAIAPIFileUploadClient(
+            base_url=base_url or self.base_url, get_token=self.get_mock_token
+        )
+
+    def test_http_base_url_is_rejected(self):
+        with pytest.raises(HTTPSRequired):
+            DARAIAPIFileUploadClient(
+                base_url="http://dar-dummy.cfapps.sap.hana.ondemand.com/lm",
+                get_token=self.get_mock_token,
+            )
+
+    def test_localhost_http_base_url_is_allowed(self):
+        DARAIAPIFileUploadClient(
+            base_url="http://localhost:5001/lm", get_token=self.get_mock_token
+        )
+
+    @patch.object(DARAIAPIFileUploadClient, "_send")
+    def test_matching_origin_is_accepted(self, mock_send):
+        client = self._make_client()
+        mock_send.return_value = MagicMock(spec=Response, status_code=200)
+        url = self.base_url + "/files/local-dev/arxiv.csv.gz"
+        client.get_file_from_url(url)
+        mock_send.assert_called_once_with("GET", url)
+
+    def test_different_host_is_rejected(self):
+        client = self._make_client()
+        with pytest.raises(URLHostMismatchError) as exc_info:
+            client.get_file_from_url("https://attacker.example.com/steal")
+        assert "attacker.example.com" in str(exc_info.value)
+
+    def test_token_not_fetched_on_host_mismatch(self):
+        calls = []
+        def recording_token():
+            calls.append(1)
+            return "tok"
+
+        client = DARAIAPIFileUploadClient(
+            base_url=self.base_url, get_token=recording_token
+        )
+        with pytest.raises(URLHostMismatchError):
+            client.get_file_from_url("https://attacker.example.com/steal")
+        assert calls == [], "get_token must not be called for rejected URLs"
+
+    def test_different_scheme_is_rejected(self):
+        client = DARAIAPIFileUploadClient(
+            base_url="http://localhost:5001/lm", get_token=self.get_mock_token
+        )
+        with pytest.raises(URLHostMismatchError):
+            client.get_file_from_url("https://localhost:5001/lm/files/file.csv")
