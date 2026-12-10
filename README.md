@@ -43,11 +43,11 @@ pay attention to the [CHANGELOG.md].
 # Requirements
 
 To use the SDK, you will need a recent version of Python. We actively support
-and test Python ~~3.5~~ 3.6 up to Python 3.11. We aim to support all officially supported
+and test Python 3.11 up to Python 3.15. We aim to support all officially supported
 Python version. This includes any Python version not
 listed as `end-of-life` in the
 [Python Developer's Guide](https://devguide.python.org/#branchstatus). You can check
-the [Travis builds] to see which environments are actively tested.
+the [CI builds] to see which environments are actively tested.
 
 Additionally, the `pip` and `virtualenv` tools should be installed. See
 the [installation instructions][pip and virtual environments].

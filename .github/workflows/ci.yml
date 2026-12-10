@@ -22,7 +22,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10.14'
+          python-version: '3.15.3'
 
       - name: Install dev dependencies
         run: pip install -r requirements-dev.txt
@@ -45,7 +45,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.15'
 
       - name: Install test dependencies
         run: pip install -r requirements-test.txt
@@ -71,20 +71,29 @@ jobs:
     strategy:
       matrix:
         include:
-          - python-version: '3.10'
-            toxenv: 'py310-cov'
-            os: ubuntu-latest
           - python-version: '3.11'
             toxenv: 'py311-cov'
             os: ubuntu-latest
-          - python-version: 'pypy3.10'
+          - python-version: 'pypy3.11'
             toxenv: 'pypy3-cov'
             os: ubuntu-latest
-          - python-version: '3.10'
-            toxenv: 'py310-cov'
+          - python-version: '3.12'
+            toxenv: 'py312-cov'
+            os: ubuntu-latest
+          - python-version: '3.13'
+            toxenv: 'py313-cov'
+            os: ubuntu-latest
+          - python-version: '3.14'
+            toxenv: 'py314-cov'
+            os: ubuntu-latest
+          - python-version: '3.15'
+            toxenv: 'py315-cov'
+            os: ubuntu-latest
+          - python-version: '3.15'
+            toxenv: 'py315-cov'
             os: windows-latest
-          - python-version: '3.10'
-            toxenv: 'py310-cov'
+          - python-version: '3.15'
+            toxenv: 'py315-cov'
             os: macos-latest
     steps:
       - name: Checkout repository
@@ -116,9 +125,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.15'
 
       - name: Build distributions
         run: pipx run build --sdist --wheel
