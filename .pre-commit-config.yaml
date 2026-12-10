@@ -1,12 +1,12 @@
 default_language_version:
-    python: python3.10
+    python: python3.15
 repos:
 -   repo: https://github.com/ambv/black
-    rev: 22.3.0
+    rev: 25.1.0
     hooks:
     - id: black
-      language_version: python3.10
-      args: ['--target-version', 'py310']
+      language_version: python3.15
+      args: ['--target-version', 'py315']
 -   repo: https://github.com/pycqa/flake8
     rev: 3.9.2
     hooks:
